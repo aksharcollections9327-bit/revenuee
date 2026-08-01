@@ -1,0 +1,479 @@
+import openpyxl
+from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.chart import BarChart, PieChart, Reference
+import datetime
+
+# Create Workbook
+wb = openpyxl.Workbook()
+
+# Define Color Palette (Navy / Slate Theme)
+NAVY_HEADER = "1B365D"
+NAVY_LIGHT = "E8EEF5"
+ACCENT_BLUE = "2B547E"
+SUCCESS_GREEN_BG = "E2F0D9"
+SUCCESS_GREEN_FG = "385723"
+DANGER_RED_BG = "FCE4D6"
+DANGER_RED_FG = "C65911"
+WHITE = "FFFFFF"
+GRAY_TEXT = "595959"
+BORDER_GRAY = "D9D9D9"
+ZEBRA_BG = "F9FAFC"
+
+# Fonts
+font_title = Font(name="Calibri", size=16, bold=True, color=WHITE)
+font_subtitle = Font(name="Calibri", size=11, italic=True, color="D9E1F2")
+font_section = Font(name="Calibri", size=13, bold=True, color=NAVY_HEADER)
+font_header = Font(name="Calibri", size=11, bold=True, color=WHITE)
+font_bold = Font(name="Calibri", size=11, bold=True)
+font_regular = Font(name="Calibri", size=11)
+font_small_note = Font(name="Calibri", size=9, italic=True, color=GRAY_TEXT)
+
+# Fills
+fill_header = PatternFill(start_color=NAVY_HEADER, end_color=NAVY_HEADER, fill_type="solid")
+fill_accent = PatternFill(start_color=ACCENT_BLUE, end_color=ACCENT_BLUE, fill_type="solid")
+fill_zebra = PatternFill(start_color=ZEBRA_BG, end_color=ZEBRA_BG, fill_type="solid")
+fill_kpi_bg = PatternFill(start_color="F2F5F9", end_color="F2F5F9", fill_type="solid")
+fill_kpi_green = PatternFill(start_color=SUCCESS_GREEN_BG, end_color=SUCCESS_GREEN_BG, fill_type="solid")
+fill_kpi_red = PatternFill(start_color=DANGER_RED_BG, end_color=DANGER_RED_BG, fill_type="solid")
+
+# Borders
+thin_border = Border(
+    left=Side(style='thin', color=BORDER_GRAY),
+    right=Side(style='thin', color=BORDER_GRAY),
+    top=Side(style='thin', color=BORDER_GRAY),
+    bottom=Side(style='thin', color=BORDER_GRAY)
+)
+double_bottom_border = Border(
+    left=Side(style='thin', color=BORDER_GRAY),
+    right=Side(style='thin', color=BORDER_GRAY),
+    top=Side(style='thin', color=BORDER_GRAY),
+    bottom=Side(style='double', color=NAVY_HEADER)
+)
+
+# Alignments
+align_center = Alignment(horizontal="center", vertical="center")
+align_left = Alignment(horizontal="left", vertical="center")
+align_right = Alignment(horizontal="right", vertical="center")
+align_header = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+# Currency & Percent Formats
+INR_FORMAT = "₹#,##0.00"
+PERCENT_FORMAT = "0.0%"
+DATE_FORMAT = "YYYY-MM-DD"
+
+# ----------------------------------------------------------------------
+# TAB 1: DASHBOARD
+# ----------------------------------------------------------------------
+ws_dash = wb.active
+ws_dash.title = "Dashboard"
+ws_dash.views.sheetView[0].showGridLines = True
+
+# Title Banner
+ws_dash.merge_cells("A1:I2")
+ws_dash["A1"] = "E-COMMERCE PROFIT & DAILY EXPENSE TRACKER"
+ws_dash["A1"].font = font_title
+ws_dash["A1"].fill = fill_header
+ws_dash["A1"].alignment = align_center
+
+ws_dash.merge_cells("A3:I3")
+ws_dash["A3"] = "Real-time Profitability, RTO Adjustment & Daily Cash Flow Overview"
+ws_dash["A3"].font = Font(name="Calibri", size=11, italic=True, color=NAVY_HEADER)
+ws_dash["A3"].alignment = align_center
+
+# KPI Summary Cards Block
+kpis = [
+    ("Total Gross Sales", "=SUM('Order Log'!E5:E100)", "B5", "C5", INR_FORMAT),
+    ("Total Orders Received", "=COUNTA('Order Log'!B5:B100)", "E5", "F5", "#,##0"),
+    ("Delivered Orders", '=COUNTIF(\'Order Log\'!J5:J100, "Delivered")', "H5", "I5", "#,##0"),
+    ("Product Cost (COGS)", '=SUMIF(\'Order Log\'!J5:J100, "Delivered", \'Order Log\'!F5:F100)', "B7", "C7", INR_FORMAT),
+    ("Packaging & Shipping", "=SUM('Order Log'!G5:G100)+SUM('Order Log'!H5:H100)+SUM('Order Log'!K5:K100)", "E7", "F7", INR_FORMAT),
+    ("RTO / Return Rate", '=COUNTIF(\'Order Log\'!J5:J100, "RTO / Returned")/MAX(1, COUNTA(\'Order Log\'!B5:B100))', "H7", "I7", PERCENT_FORMAT),
+    ("Ad / Marketing Spend", "=SUM('Order Log'!I5:I100)", "B9", "C9", INR_FORMAT),
+    ("Indirect Daily Expenses", "=SUM('Daily Expenses'!D5:D100)", "E9", "F9", INR_FORMAT),
+    ("NET SAVED / PROFIT", "=C11-F9", "H9", "I9", INR_FORMAT),
+    ("Order Level Net Profit", "=SUM('Order Log'!M5:M100)", "B11", "C11", INR_FORMAT),
+    ("Net Profit Margin %", "=H9/MAX(1, C5)", "E11", "F11", PERCENT_FORMAT),
+]
+
+# Section Header for KPIs
+ws_dash.cell(row=4, column=2, value="BUSINESS PERFORMANCE SUMMARY (KPIs)").font = font_section
+
+for label, formula, lbl_cell, val_cell, fmt in kpis:
+    # Set label
+    ws_dash[lbl_cell] = label
+    ws_dash[lbl_cell].font = font_bold
+    ws_dash[lbl_cell].fill = fill_kpi_bg
+    ws_dash[lbl_cell].alignment = align_left
+    ws_dash[lbl_cell].border = thin_border
+    
+    # Set value
+    ws_dash[val_cell] = formula
+    ws_dash[val_cell].font = Font(name="Calibri", size=12, bold=True, color=NAVY_HEADER)
+    ws_dash[val_cell].fill = fill_kpi_bg
+    ws_dash[val_cell].alignment = align_right
+    ws_dash[val_cell].number_format = fmt
+    ws_dash[val_cell].border = thin_border
+
+# Highlight NET SAVED
+ws_dash["H9"].fill = fill_kpi_green
+ws_dash["I9"].fill = fill_kpi_green
+ws_dash["I9"].font = Font(name="Calibri", size=13, bold=True, color=SUCCESS_GREEN_FG)
+
+# Daily Breakdown Table on Dashboard
+ws_dash.cell(row=14, column=1, value="DAILY PROFIT & CASH FLOW LOG").font = font_section
+
+headers_daily = ["Date", "Orders Count", "Delivered", "RTO Count", "Gross Revenue (₹)", "Order Profit (₹)", "Daily Expense (₹)", "Net Saved Today (₹)", "Status"]
+for col_num, text in enumerate(headers_daily, start=1):
+    c = ws_dash.cell(row=15, column=col_num, value=text)
+    c.font = font_header
+    c.fill = fill_header
+    c.alignment = align_header
+    c.border = thin_border
+
+# Fill sample daily rows (Dates Aug 1 to Aug 7, 2026)
+sample_dates = ["2026-08-01", "2026-08-02", "2026-08-03", "2026-08-04", "2026-08-05", "2026-08-06", "2026-08-07"]
+
+for idx, dt_str in enumerate(sample_dates, start=16):
+    r = idx
+    ws_dash.cell(row=r, column=1, value=datetime.date.fromisoformat(dt_str)).number_format = DATE_FORMAT
+    ws_dash.cell(row=r, column=2, value=f"=COUNTIF('Order Log'!$A$5:$A$100, A{r})").number_format = "#,##0"
+    ws_dash.cell(row=r, column=3, value=f"=COUNTIFS('Order Log'!$A$5:$A$100, A{r}, 'Order Log'!$J$5:$J$100, \"Delivered\")").number_format = "#,##0"
+    ws_dash.cell(row=r, column=4, value=f"=COUNTIFS('Order Log'!$A$5:$A$100, A{r}, 'Order Log'!$J$5:$J$100, \"RTO / Returned\")").number_format = "#,##0"
+    ws_dash.cell(row=r, column=5, value=f"=SUMIF('Order Log'!$A$5:$A$100, A{r}, 'Order Log'!$E$5:$E$100)").number_format = INR_FORMAT
+    ws_dash.cell(row=r, column=6, value=f"=SUMIF('Order Log'!$A$5:$A$100, A{r}, 'Order Log'!$M$5:$M$100)").number_format = INR_FORMAT
+    ws_dash.cell(row=r, column=7, value=f"=SUMIF('Daily Expenses'!$A$5:$A$100, A{r}, 'Daily Expenses'!$D$5:$D$100)").number_format = INR_FORMAT
+    ws_dash.cell(row=r, column=8, value=f"=F{r}-G{r}").number_format = INR_FORMAT
+    ws_dash.cell(row=r, column=9, value=f'=IF(H{r}>0, "PROFITABLE", IF(H{r}<0, "LOSS", "NEUTRAL"))')
+    
+    # Styling
+    for col in range(1, 10):
+        cell = ws_dash.cell(row=r, column=col)
+        cell.font = font_regular
+        cell.border = thin_border
+        cell.alignment = align_center if col in [1, 2, 3, 4, 9] else align_right
+        if idx % 2 == 1:
+            cell.fill = fill_zebra
+
+# Total row for Daily Summary
+tot_row = 23
+ws_dash.cell(row=tot_row, column=1, value="Total / Avg").font = font_bold
+ws_dash.cell(row=tot_row, column=2, value=f"=SUM(B16:B22)").font = font_bold
+ws_dash.cell(row=tot_row, column=3, value=f"=SUM(C16:C22)").font = font_bold
+ws_dash.cell(row=tot_row, column=4, value=f"=SUM(D16:D22)").font = font_bold
+ws_dash.cell(row=tot_row, column=5, value=f"=SUM(E16:E22)").font = font_bold
+ws_dash.cell(row=tot_row, column=6, value=f"=SUM(F16:F22)").font = font_bold
+ws_dash.cell(row=tot_row, column=7, value=f"=SUM(G16:G22)").font = font_bold
+ws_dash.cell(row=tot_row, column=8, value=f"=SUM(H16:H22)").font = font_bold
+
+for col in range(1, 10):
+    cell = ws_dash.cell(row=tot_row, column=col)
+    cell.border = double_bottom_border
+    if col in [5, 6, 7, 8]:
+        cell.number_format = INR_FORMAT
+    elif col in [2, 3, 4]:
+        cell.number_format = "#,##0"
+
+
+# ----------------------------------------------------------------------
+# TAB 2: ORDER LOG
+# ----------------------------------------------------------------------
+ws_orders = wb.create_sheet(title="Order Log")
+ws_orders.views.sheetView[0].showGridLines = True
+
+# Header
+ws_orders.merge_cells("A1:M2")
+ws_orders["A1"] = "DAILY ORDER TRACKER & PROFIT PER ORDER CALCULATOR"
+ws_orders["A1"].font = font_title
+ws_orders["A1"].fill = fill_header
+ws_orders["A1"].alignment = align_center
+
+ws_orders.merge_cells("A3:M3")
+ws_orders["A3"] = "Note: If status is updated to 'RTO / Returned' later, fill RTO Return Charge & Damaged status to automatically recalculate net loss."
+ws_orders["A3"].font = font_small_note
+ws_orders["A3"].alignment = align_left
+
+order_headers = [
+    "Order Date", "Order ID", "Customer Name", "Product Name", 
+    "Selling Price (₹)", "Product Cost (COGS) (₹)", "Packaging Cost (Box/Tape) (₹)", 
+    "Forward Shipping Fee (₹)", "Ad Spend / Marketing (₹)", "Order Status", 
+    "RTO Return Charge (₹)", "Item Damaged? (RTO)", "Net Profit / Loss (₹)"
+]
+
+for col_num, text in enumerate(order_headers, start=1):
+    c = ws_orders.cell(row=4, column=col_num, value=text)
+    c.font = font_header
+    c.fill = fill_header
+    c.alignment = align_header
+    c.border = thin_border
+
+# Data validation for Status and Item Damaged
+dv_status = DataValidation(type="list", formula1='"Delivered,RTO / Returned,In Transit,Cancelled"', allow_blank=True)
+ws_orders.add_data_validation(dv_status)
+dv_status.add("J5:J100")
+
+dv_damaged = DataValidation(type="list", formula1='"No,Yes"', allow_blank=True)
+ws_orders.add_data_validation(dv_damaged)
+dv_damaged.add("L5:L100")
+
+# Sample Orders Data
+sample_orders = [
+    ("2026-08-01", "ORD-1001", "Rahul Sharma", "Mens Denim Jacket", 899, 450, 20, 70, 150, "Delivered", 0, "No"),
+    ("2026-08-01", "ORD-1002", "Priya Patel", "Printed Cotton Saree", 650, 320, 17, 60, 120, "Delivered", 0, "No"),
+    ("2026-08-01", "ORD-1003", "Amit Shah", "Portable Car Vacuum", 799, 280, 24, 80, 140, "RTO / Returned", 65, "No"),
+    ("2026-08-02", "ORD-1004", "Vikram Rathod", "Microfiber Car Duster", 299, 90, 13, 50, 60, "Delivered", 0, "No"),
+    ("2026-08-02", "ORD-1005", "Neha Gupta", "Ladies Kurti Combo", 999, 380, 20, 65, 180, "Delivered", 0, "No"),
+    ("2026-08-02", "ORD-1006", "Sanjay Verma", "Mens Denim Jacket", 899, 450, 20, 70, 150, "RTO / Returned", 70, "Yes"),
+    ("2026-08-03", "ORD-1007", "Anjali Mehta", "Printed Cotton Saree", 650, 320, 17, 60, 110, "Delivered", 0, "No"),
+    ("2026-08-03", "ORD-1008", "Karan Joshi", "Portable Car Vacuum", 799, 280, 24, 80, 130, "In Transit", 0, "No"),
+    ("2026-08-04", "ORD-1009", "Pooja Trivedi", "Microfiber Car Duster", 299, 90, 13, 50, 50, "Delivered", 0, "No"),
+    ("2026-08-04", "ORD-1010", "Rajesh Parmar", "Ladies Kurti Combo", 999, 380, 20, 65, 160, "Delivered", 0, "No"),
+    ("2026-08-05", "ORD-1011", "Deepak Solanki", "Mens Denim Jacket", 899, 450, 20, 70, 140, "In Transit", 0, "No"),
+    ("2026-08-05", "ORD-1012", "Sunita Rao", "Printed Cotton Saree", 650, 320, 17, 60, 100, "Cancelled", 0, "No"),
+    ("2026-08-06", "ORD-1013", "Manoj Kumar", "Portable Car Vacuum", 799, 280, 24, 80, 120, "Delivered", 0, "No"),
+    ("2026-08-07", "ORD-1014", "Hardik Patel", "Ladies Kurti Combo", 999, 380, 20, 65, 150, "Delivered", 0, "No"),
+]
+
+for idx, order in enumerate(sample_orders, start=5):
+    r = idx
+    dt, oid, cust, prod, sp, cogs, pack, ship, ad, st, rto_chg, dmg = order
+    
+    ws_orders.cell(row=r, column=1, value=datetime.date.fromisoformat(dt)).number_format = DATE_FORMAT
+    ws_orders.cell(row=r, column=2, value=oid)
+    ws_orders.cell(row=r, column=3, value=cust)
+    ws_orders.cell(row=r, column=4, value=prod)
+    ws_orders.cell(row=r, column=5, value=sp).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=6, value=cogs).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=7, value=pack).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=8, value=ship).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=9, value=ad).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=10, value=st)
+    ws_orders.cell(row=r, column=11, value=rto_chg).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=12, value=dmg)
+    
+    # Formula for Net Profit per Order:
+    # If Delivered: SP - COGS - Pack - Ship - Ad
+    # If RTO / Returned: - Pack - Ship - RTO_Chg - Ad - IF(Damaged="Yes", COGS, 0)
+    # If Cancelled: 0
+    # Else (In Transit): SP - COGS - Pack - Ship - Ad (estimated)
+    formula_profit = (
+        f'=IF(J{r}="Delivered", E{r}-F{r}-G{r}-H{r}-I{r}, '
+        f'IF(J{r}="RTO / Returned", 0-G{r}-H{r}-K{r}-I{r}-IF(L{r}="Yes", F{r}, 0), '
+        f'IF(J{r}="Cancelled", 0, E{r}-F{r}-G{r}-H{r}-I{r})))'
+    )
+    
+    c_prof = ws_orders.cell(row=r, column=13, value=formula_profit)
+    c_prof.number_format = INR_FORMAT
+    c_prof.font = font_bold
+    
+    # Cell formatting
+    for col in range(1, 14):
+        cell = ws_orders.cell(row=r, column=col)
+        cell.border = thin_border
+        if col in [1, 2, 10, 12]:
+            cell.alignment = align_center
+        elif col in [3, 4]:
+            cell.alignment = align_left
+        else:
+            cell.alignment = align_right
+        
+        if r % 2 == 1:
+            cell.fill = fill_zebra
+
+# Fill extra blank rows up to row 50 for future user inputs
+for r in range(19, 50):
+    ws_orders.cell(row=r, column=1).number_format = DATE_FORMAT
+    ws_orders.cell(row=r, column=5).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=6).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=7).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=8).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=9).number_format = INR_FORMAT
+    ws_orders.cell(row=r, column=11).number_format = INR_FORMAT
+    
+    formula_profit = (
+        f'=IF(A{r}="", "", '
+        f'IF(J{r}="Delivered", E{r}-F{r}-G{r}-H{r}-I{r}, '
+        f'IF(J{r}="RTO / Returned", 0-G{r}-H{r}-K{r}-I{r}-IF(L{r}="Yes", F{r}, 0), '
+        f'IF(J{r}="Cancelled", 0, E{r}-F{r}-G{r}-H{r}-I{r}))))'
+    )
+    c_prof = ws_orders.cell(row=r, column=13, value=formula_profit)
+    c_prof.number_format = INR_FORMAT
+    
+    for col in range(1, 14):
+        cell = ws_orders.cell(row=r, column=col)
+        cell.border = thin_border
+
+
+# ----------------------------------------------------------------------
+# TAB 3: DAILY EXPENSES
+# ----------------------------------------------------------------------
+ws_exp = wb.create_sheet(title="Daily Expenses")
+ws_exp.views.sheetView[0].showGridLines = True
+
+# Header
+ws_exp.merge_cells("A1:E2")
+ws_exp["A1"] = "DAILY INDIRECT EXPENSE LOG (Boxes, Tape, Rent, Tea, Apps, etc.)"
+ws_exp["A1"].font = font_title
+ws_exp["A1"].fill = fill_header
+ws_exp["A1"].alignment = align_center
+
+ws_exp.merge_cells("A3:E3")
+ws_exp["A3"] = "Enter all non-order specific or bulk expenses incurred daily here."
+ws_exp["A3"].font = font_small_note
+ws_exp["A3"].alignment = align_left
+
+exp_headers = ["Expense Date", "Category", "Description / Notes", "Amount Spent (₹)", "Payment Method"]
+
+for col_num, text in enumerate(exp_headers, start=1):
+    c = ws_exp.cell(row=4, column=col_num, value=text)
+    c.font = font_header
+    c.fill = fill_header
+    c.alignment = align_header
+    c.border = thin_border
+
+# Validation for Categories & Payment Method
+dv_cat = DataValidation(type="list", formula1='"Packaging Bulk Supplies,Ads & Marketing Budget,Rent & Shop,Utility & Printing,Tea & Refreshments,Software & App Fee,Staff Salary,Miscellaneous"', allow_blank=True)
+ws_exp.add_data_validation(dv_cat)
+dv_cat.add("B5:B100")
+
+dv_pay = DataValidation(type="list", formula1='"UPI / GPay,Cash,Bank Transfer,Credit Card"', allow_blank=True)
+ws_exp.add_data_validation(dv_pay)
+dv_pay.add("E5:E100")
+
+# Sample Expenses Data
+sample_exp = [
+    ("2026-08-01", "Packaging Bulk Supplies", "500 Corrugated Boxes & Tape Rolls", 2500, "UPI / GPay"),
+    ("2026-08-01", "Tea & Refreshments", "Tea and snacks for packaging staff", 120, "Cash"),
+    ("2026-08-02", "Utility & Printing", "Label Printer Paper Rolls & Ink", 450, "UPI / GPay"),
+    ("2026-08-03", "Software & App Fee", "Shopdeck Store Monthly Plan", 1499, "Credit Card"),
+    ("2026-08-04", "Tea & Refreshments", "Staff Tea & Biscuits", 80, "Cash"),
+    ("2026-08-05", "Miscellaneous", "Workshop Cleaning Supplies", 220, "Cash"),
+    ("2026-08-06", "Packaging Bulk Supplies", "Bubble Wrap Bundle (100m)", 850, "UPI / GPay"),
+    ("2026-08-07", "Tea & Refreshments", "Tea and snacks", 110, "Cash"),
+]
+
+for idx, exp in enumerate(sample_exp, start=5):
+    r = idx
+    dt, cat, desc, amt, pay = exp
+    ws_exp.cell(row=r, column=1, value=datetime.date.fromisoformat(dt)).number_format = DATE_FORMAT
+    ws_exp.cell(row=r, column=2, value=cat)
+    ws_exp.cell(row=r, column=3, value=desc)
+    ws_exp.cell(row=r, column=4, value=amt).number_format = INR_FORMAT
+    ws_exp.cell(row=r, column=5, value=pay)
+    
+    for col in range(1, 6):
+        cell = ws_exp.cell(row=r, column=col)
+        cell.border = thin_border
+        if col in [1, 2, 5]:
+            cell.alignment = align_center
+        elif col == 3:
+            cell.alignment = align_left
+        else:
+            cell.alignment = align_right
+        
+        if r % 2 == 1:
+            cell.fill = fill_zebra
+
+# Fill extra blank rows up to row 50
+for r in range(13, 50):
+    ws_exp.cell(row=r, column=1).number_format = DATE_FORMAT
+    ws_exp.cell(row=r, column=4).number_format = INR_FORMAT
+    for col in range(1, 6):
+        cell = ws_exp.cell(row=r, column=col)
+        cell.border = thin_border
+
+
+# ----------------------------------------------------------------------
+# TAB 4: PRODUCT MASTER & COSTING
+# ----------------------------------------------------------------------
+ws_prod = wb.create_sheet(title="Product Master")
+ws_prod.views.sheetView[0].showGridLines = True
+
+# Header
+ws_prod.merge_cells("A1:H2")
+ws_prod["A1"] = "PRODUCT MASTER & UNIT PACKAGING COSTING BIBLE"
+ws_prod["A1"].font = font_title
+ws_prod["A1"].fill = fill_header
+ws_prod["A1"].alignment = align_center
+
+prod_headers = [
+    "SKU Code", "Product Name", "Purchase Price (COGS) (₹)", 
+    "Box Cost (₹)", "Tape & Bubble Wrap (₹)", "Label & Sticker (₹)", 
+    "Total Unit Packaging (₹)", "Standard Shipping Fee (₹)"
+]
+
+for col_num, text in enumerate(prod_headers, start=1):
+    c = ws_prod.cell(row=4, column=col_num, value=text)
+    c.font = font_header
+    c.fill = fill_header
+    c.alignment = align_header
+    c.border = thin_border
+
+sample_products = [
+    ("SKU-001", "Mens Denim Jacket", 450, 12, 5, 3, 70),
+    ("SKU-002", "Printed Cotton Saree", 320, 10, 4, 3, 60),
+    ("SKU-003", "Portable Car Vacuum Cleaner", 280, 15, 6, 3, 80),
+    ("SKU-004", "Microfiber Car Duster", 90, 8, 3, 2, 50),
+    ("SKU-005", "Ladies Kurti Combo", 380, 12, 5, 3, 65),
+]
+
+for idx, p in enumerate(sample_products, start=5):
+    r = idx
+    sku, pname, cogs, box, tape, lbl, ship = p
+    ws_prod.cell(row=r, column=1, value=sku)
+    ws_prod.cell(row=r, column=2, value=pname)
+    ws_prod.cell(row=r, column=3, value=cogs).number_format = INR_FORMAT
+    ws_prod.cell(row=r, column=4, value=box).number_format = INR_FORMAT
+    ws_prod.cell(row=r, column=5, value=tape).number_format = INR_FORMAT
+    ws_prod.cell(row=r, column=6, value=lbl).number_format = INR_FORMAT
+    
+    # Formula for Total Packaging Cost
+    c_tot_pack = ws_prod.cell(row=r, column=7, value=f"=SUM(D{r}:F{r})")
+    c_tot_pack.number_format = INR_FORMAT
+    c_tot_pack.font = font_bold
+    
+    ws_prod.cell(row=r, column=8, value=ship).number_format = INR_FORMAT
+    
+    for col in range(1, 9):
+        cell = ws_prod.cell(row=r, column=col)
+        cell.border = thin_border
+        cell.alignment = align_center if col == 1 else (align_left if col == 2 else align_right)
+        if r % 2 == 1:
+            cell.fill = fill_zebra
+
+# Adjust Column Widths for All Worksheets
+for ws in wb.worksheets:
+    for col in ws.columns:
+        max_len = 0
+        col_letter = get_column_letter(col[0].column)
+        for cell in col:
+            # Skip title row merged cells calculation
+            if cell.row in [1, 2, 3]:
+                continue
+            if cell.value:
+                val_str = str(cell.value)
+                max_len = max(max_len, len(val_str))
+        ws.column_dimensions[col_letter].width = max(max_len + 4, 14)
+
+# Specific manual width tweaks for optimal look
+ws_dash.column_dimensions['A'].width = 16
+ws_dash.column_dimensions['B'].width = 22
+ws_dash.column_dimensions['C'].width = 16
+ws_dash.column_dimensions['E'].width = 22
+ws_dash.column_dimensions['F'].width = 16
+ws_dash.column_dimensions['H'].width = 22
+ws_dash.column_dimensions['I'].width = 16
+
+ws_orders.column_dimensions['A'].width = 14
+ws_orders.column_dimensions['B'].width = 14
+ws_orders.column_dimensions['C'].width = 18
+ws_orders.column_dimensions['D'].width = 24
+ws_orders.column_dimensions['J'].width = 16
+ws_orders.column_dimensions['L'].width = 18
+ws_orders.column_dimensions['M'].width = 20
+
+# Save Workbook
+output_path = "ECommerce_Profit_and_Expense_Tracker.xlsx"
+wb.save(output_path)
+print(f"Workbook successfully created at: {output_path}")
